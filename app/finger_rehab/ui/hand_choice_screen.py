@@ -5,10 +5,15 @@ hand without asking again, and calibration measures that hand only.
 One board is one hand, so it offers right or left and never both; two
 boards and a keyboard offer all three. Also reachable from the game
 menu to change hands mid-session.
+
+With two devices plugged in it is also where somebody new checks them:
+pressing a finger on a device lights that hand's card, and Swap hands
+changes them over when the app has them the wrong way round.
 """
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING
 
 import pygame
@@ -29,6 +34,12 @@ class HandChoiceScreen(Screen):
     BUTTON_H = 220
     GAP = 32
     TOP = 300
+    # A finger counts as pressed this many counts above its device's
+    # resting reading. Real pads trigger 18 to 36 counts above rest, so
+    # a deliberate press clears it and resting fingers never do.
+    PRESS_COUNTS = 30
+    # How long a card stays lit after a press, so a quick tap is seen.
+    LIT_S = 0.6
 
     def __init__(self, engine: "GameEngine") -> None:
         super().__init__(engine)
@@ -39,6 +50,13 @@ class HandChoiceScreen(Screen):
             "Log out", self._back, self.theme, self.layout)
         self.mute_btn = MuteButton(
             engine, pygame.Rect(28, 26, MuteButton.W, MuteButton.H))
+        self.swap_btn = Button(
+            pygame.Rect(engine.layout.width - 280, engine.layout.height - 90,
+                        240, BUTTON_H - 10),
+            "Swap hands", self._swap, self.theme, self.layout)
+        self._rest: list[float | None] = []
+        self._lit: dict[str, float] = {}
+        self._swap_note = ""
         self.enter()
 
     def enter(self) -> None:
@@ -63,6 +81,46 @@ class HandChoiceScreen(Screen):
                                        font_pt=FONT_H2))
         chosen = getattr(self.engine, "_session_hand", None)
         self.back_btn.label = "Back" if chosen else "Log out"
+        self._rest = []
+        self._lit = {}
+        self._swap_note = ""
+
+    def _two_devices(self) -> bool:
+        check = getattr(self.engine, "two_boards_connected", None)
+        return bool(callable(check) and check())
+
+    def on_sample(self, values) -> None:
+        """Every sample while this screen is up (the engine's pump calls
+        it). Values 0 to 3 are the right device, 4 to 7 the left. Each
+        finger's resting level follows its slow reading, so a press
+        stands out whatever the pads read at rest."""
+        if not self._two_devices() or len(values) < 8:
+            return
+        if len(self._rest) != len(values):
+            self._rest = [None] * len(values)
+        now = time.perf_counter()
+        for i, v in enumerate(values):
+            rest = self._rest[i]
+            if rest is None:
+                self._rest[i] = float(v)
+                continue
+            if v > rest + self.PRESS_COUNTS:
+                self._lit["right" if i < 4 else "left"] = now
+            else:
+                self._rest[i] = rest + 0.02 * (v - rest)
+
+    def lit(self, hand: str) -> bool:
+        """True while a finger on this hand's device was pressed in the
+        last LIT_S seconds."""
+        t = self._lit.get(hand)
+        return t is not None and time.perf_counter() - t < self.LIT_S
+
+    def _swap(self) -> None:
+        swap = getattr(self.engine, "swap_hand_boards", None)
+        if callable(swap):
+            self._swap_note = swap()
+        self._rest = []
+        self._lit = {}
 
     def pick(self, hand: str) -> None:
         self.engine.choose_session_hand(hand)
@@ -77,7 +135,8 @@ class HandChoiceScreen(Screen):
     def handle_event(self, e: pygame.event.Event) -> None:
         if self.mute_btn.handle_event(e):
             return
-        for b in self.buttons + [self.back_btn]:
+        extra = [self.swap_btn] if self._two_devices() else []
+        for b in self.buttons + [self.back_btn] + extra:
             b.handle_event(e)
         if e.type == pygame.KEYDOWN and self.KEYS.get(e.key) in self.options:
             self.pick(self.KEYS[e.key])
@@ -92,8 +151,15 @@ class HandChoiceScreen(Screen):
         _draw_header(surf, "Which hand today?",
                      f"{greeting}Every game this session uses it.",
                      self.theme, self.layout)
+        two = self._two_devices()
         for b, hand in zip(self.buttons, self.options):
+            lit = two and (self.lit(hand) or (hand == "both" and self.lit(
+                "left") and self.lit("right")))
+            b.primary = lit
             b.draw(surf)
+            if lit:
+                pygame.draw.rect(surf, self.theme.accent, b.rect.inflate(10, 10),
+                                 4, border_radius=18)
             colour = self._glyph_colour(b)
             SetupScreen._draw_hand_glyph(surf, b.rect.centerx,
                                          b.rect.top + 78, hand, 120, colour)
@@ -107,6 +173,21 @@ class HandChoiceScreen(Screen):
                        self.TOP + self.BUTTON_H + 40),
                       self.theme, self.layout, pt=FONT_BODY, centre=True,
                       colour=self.theme.muted)
+        elif two:
+            line = (self._swap_note or
+                    "Two devices are plugged in. Press a finger on each one "
+                    "to check: its hand lights up.")
+            draw_text(surf, line,
+                      (self.layout.width // 2,
+                       self.TOP + self.BUTTON_H + 40),
+                      self.theme, self.layout, pt=FONT_BODY, centre=True,
+                      colour=self.theme.muted)
+            draw_text(surf, "Wrong side lit? Press Swap hands.",
+                      (self.layout.width // 2,
+                       self.TOP + self.BUTTON_H + 76),
+                      self.theme, self.layout, pt=FONT_BODY, centre=True,
+                      colour=self.theme.muted)
+            self.swap_btn.draw(surf)
         self.back_btn.draw(surf)
         self.mute_btn.draw(surf, self.theme, self.layout)
 

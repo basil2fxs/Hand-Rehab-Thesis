@@ -2578,6 +2578,11 @@ class GameEngine:
                 cal_sc = self._screens.get(cal_key)
                 if cal_sc is not None and self.screen_obj is cal_sc:
                     cal_sc.on_sample(s.t_perf, s.values)
+            # The hand picker lights a hand's card when a finger on its
+            # device is pressed, so two devices can be checked there.
+            hc = self._screens.get("hand_choice")
+            if hc is not None and self.screen_obj is hc:
+                hc.on_sample(s.values)
             for key in ("gameplay", "rhythm", "diagnostics"):
                 sc = self._screens.get(key)
                 if sc and hasattr(sc, "lanes"):
@@ -3224,6 +3229,45 @@ class GameEngine:
         if note:
             return f"Connected: {note}."
         return "Connected. No restart needed."
+
+    def two_boards_connected(self) -> bool:
+        """True when a board is open for each hand."""
+        hands = getattr(getattr(self, "source", None), "hands", None) or []
+        return (getattr(self.source, "provides_samples", False)
+                and {getattr(h, "hand", None) for h in hands}
+                == {"left", "right"})
+
+    def swap_hand_boards(self) -> str:
+        """Swap which board is the left hand and which the right.
+
+        The boards are assigned by plug order, which nobody setting up
+        for the first time can see. Pressing a finger shows which side
+        the app thinks each device is; when it is the wrong way round
+        this swaps them in one press, pins each port to its new hand in
+        user_settings.yaml so the next start keeps it, and reconnects.
+        Returns a line for the screen to show."""
+        if self.block_is_running():
+            return "Not while a block is running. Finish or abandon first."
+        if not self.two_boards_connected():
+            return "Swap needs two devices plugged in."
+        ports = {h.hand: h.port for h in self.source.hands}
+        try:
+            self.cfg.save_user_overrides({
+                "serial.right_port": ports["left"],
+                "serial.left_port": ports["right"],
+            })
+        except Exception as e:
+            log.warning("Could not save the swapped ports: %s", e)
+            return f"Could not save the swap: {e}"
+        # The run's own memory of which port was which hand has to
+        # follow, or a replug would put the boards back the old way.
+        memory = getattr(self, "_hand_port_memory", None)
+        if isinstance(memory, dict):
+            memory.clear()
+        result = self.reconnect_source()
+        if result.startswith("Connected"):
+            return "Swapped: the left and right devices changed over."
+        return result
 
     # ---- firmware flashing ----------------------------------------------
     # Settings can write the Arduino's firmware and change a sensor's

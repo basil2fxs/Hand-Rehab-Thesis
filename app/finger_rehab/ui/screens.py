@@ -925,12 +925,14 @@ class TitleScreen(Screen):
         from ..hardware.discovery import short_port
         bits = "   ".join(f"{h.hand.upper()} = {short_port(h.port)}"
                           for h in hands)
+        what = ("Both hand devices" if len(hands) == 2
+                else "Hand device")
         note = getattr(src, "assignment_note", "")
         if "ignored" in note:
-            return (f"Arduino: {bits}   "
+            return (f"{what}: {bits}   "
                     "(saved port ignored, see Settings)",
                     self.theme.warning)
-        return (f"Arduino: {bits}", self.theme.muted)
+        return (f"{what}: {bits}", self.theme.muted)
 
     # ---- intake helpers ---------------------------------------------------
     def _data_dir(self):
@@ -8642,6 +8644,20 @@ class DiagnosticsScreen(Screen):
             self._port_status = (
                 f"Buzz not delivered: no {ls.hand} board.")
 
+    PORTS_SWAP_W = 200
+
+    def _two_boards(self) -> bool:
+        check = getattr(self.engine, "two_boards_connected", None)
+        return bool(callable(check) and check())
+
+    def _swap_boards(self) -> None:
+        """Change the left and right devices over, saved and live."""
+        self._port_status = self.engine.swap_hand_boards()
+        self._pending_ports = {}
+        self._has_unsaved = False
+        self.refresh_ports()
+        self.rebuild_panel()
+
     def _single_board(self) -> bool:
         """True when exactly one Arduino is connected. Used to decide
         whether a hand-prefixed command should fall back to the plain
@@ -8722,6 +8738,15 @@ class DiagnosticsScreen(Screen):
                 pygame.Rect(test_x, y, self.PORTS_TEST_W, row_h),
                 "Test buzz",
                 lambda h=hand: self._start_stim_test(h),
+                self.theme, self.layout, font_pt=FONT_BODY - 2,
+            ))
+        # Two devices: one press changes them over when the finger
+        # test shows them the wrong way round.
+        if self._two_boards():
+            add("device", Button(
+                pygame.Rect(btn_x - self.PORTS_COL_GAP - self.PORTS_SWAP_W,
+                            self._ports_row_y(0), self.PORTS_SWAP_W, row_h),
+                "Swap hands", self._swap_boards,
                 self.theme, self.layout, font_pt=FONT_BODY - 2,
             ))
         add("device", Button(
@@ -9523,6 +9548,8 @@ class DiagnosticsScreen(Screen):
             ls.draw(surf, now)
         ports = self._ports_rect()
         self._draw_band(surf, ports, "BOARDS",
+                        ("Press a finger on each device. Wrong side lit? "
+                         "Swap hands") if self._two_boards() else
                         "The first board plugged in is the right hand, "
                         "the second the left")
         for i, hand in enumerate(("left", "right")):
