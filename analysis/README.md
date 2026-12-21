@@ -51,6 +51,7 @@ The detector and the device, simulated:
 | `startup_sim.py` | The time from opening the port to the first sample, on a board that reproduces the logged start-ups |
 | `sensor_agreement_sim.py` | The study's presses read again through simulated uncalibrated pads |
 | `mirror_sim.py` | Mirror on two simulated boards, with a known lead and a weaker hand |
+| `two_board_check.py` | Every game on two boards emulated on serial ports, on both hands and on each hand alone, checking what each block saved |
 | `syllables_sim.py` | Syllables played by a fluent and a struggling simulated reader on each age profile |
 | `timing_tools_sim.py` | The sound, motor and screen timing tools reading back delays planted in their signals |
 | `adaptive_band.py` | The adaptive controller against its 65 to 80% band, for hands of different speeds |

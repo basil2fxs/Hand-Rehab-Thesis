@@ -151,10 +151,10 @@ class SerialRig:
         return None
 
 
-def protocol() -> dict:
+def protocol(modes=MODES, overrides=None) -> dict:
     steps = []
     for hand in ("both", "left", "right"):
-        for mode in MODES:
+        for mode in modes:
             if mode == "mirror" and hand != "both":
                 continue
             step = {"mode": mode, "hand": hand, "phase": f"check_{hand}"}
@@ -163,7 +163,7 @@ def protocol() -> dict:
             steps.append(step)
     return {"id": "two_board_check", "family": "full",
             "budget_min": 600, "hard_stop_min": 0,
-            "orders": {"A": steps},
+            "orders": {"A": steps}, "overrides": dict(overrides or {}),
             "cells": {0: {"order": "A"}, 1: {"order": "A"},
                       2: {"order": "A"}, 3: {"order": "A"}}}
 
@@ -189,22 +189,15 @@ def read_block(folder: Path) -> dict:
                 pressed["right"] += 1
             if max(vals[4:8]) > mb.RESTING + 40:
                 pressed["left"] += 1
-    return {"hand": meta.get("hand_mode") or meta.get("hand"),
+    return {"saved_hand": meta.get("hand_mode") or meta.get("hand"),
             "trials_rows": trials, "pressed_samples": pressed}
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--json", type=Path)
-    ap.add_argument("--keep", action="store_true")
-    ap.add_argument("--modes", nargs="*", default=None)
-    args = ap.parse_args(argv)
-    global MODES
-    if args.modes:
-        MODES = tuple(args.modes)
-    if os.name != "posix":
-        print("needs pseudo-terminals (macOS or Linux)")
-        return 2
+def run(modes=MODES, overrides=None, keep: bool = False,
+        json_path: Path | None = None):
+    """Play the protocol on two emulated boards. Returns (blocks,
+    failures, samples lost): one dict per block, and (mode, hand,
+    problems) for each block that did not check out."""
     boards = [EmulatedBoard(), EmulatedBoard()]
     tmp = Path(tempfile.mkdtemp(prefix="two_board_check_"))
     real_perf = _time.perf_counter
@@ -212,6 +205,7 @@ def main(argv=None) -> int:
     _time.perf_counter = lambda: clock.t
     rows, failures = [], []
     used: set = set()
+    rig = None
     try:
         from finger_rehab.config import Config
         cfg = Config.load()
@@ -222,7 +216,7 @@ def main(argv=None) -> int:
               f"hand modes {sorted(rig.hand_modes_available)}", flush=True)
         eng = mb.build_engine("P01", "right", tmp / "sessions", rig)
         eng.cfg.data.setdefault("protocol", {}).setdefault(
-            "presets", {})["two_board_check"] = protocol()
+            "presets", {})["two_board_check"] = protocol(modes, overrides)
         hand = mb.HandModel(rng=random.Random(5))
         who = mb.Participant(hand, random.Random(6))
         ok, reason = eng.battery_available("two_board_check")
@@ -251,6 +245,8 @@ def main(argv=None) -> int:
                     "right": ("right",)}[hand_mode]
             other = [h for h in ("right", "left") if h not in want]
             problems = []
+            if saved.get("saved_hand") != hand_mode:
+                problems.append(f"saved as {saved.get('saved_hand')}")
             if row["status"] not in ("complete", "completed", "ok"):
                 problems.append(f"status {row['status']}")
             if not row["trials"]:
@@ -264,7 +260,7 @@ def main(argv=None) -> int:
             if problems:
                 failures.append((mode, hand_mode, problems))
             print(f"  {mode:12s} {hand_mode:5s} {row['status']!s:9s} "
-                  f"trials={row['trials']!s:4s} saved={saved.get('hand')} "
+                  f"trials={row['trials']!s:4s} saved={saved.get('saved_hand')} "
                   f"pressed={saved.get('pressed_samples')} "
                   f"buzz={cmds} {'OK' if not problems else problems}",
                   flush=True)
@@ -278,20 +274,35 @@ def main(argv=None) -> int:
         print(f"samples lost between the boards and the app: {rig.lost}")
     finally:
         _time.perf_counter = real_perf
-        try:
-            rig.stop()
-        except Exception:
-            pass
+        if rig is not None:
+            try:
+                rig.stop()
+            except Exception:
+                pass
         for b in boards:
             b.close()
-        if args.json:
-            args.json.write_text(json.dumps(
+        if json_path:
+            json_path.write_text(json.dumps(
                 {"blocks": rows, "failures": failures}, indent=1,
                 default=str), encoding="utf-8")
-        if args.keep:
+        if keep:
             print(f"sessions kept at {tmp}")
         else:
             shutil.rmtree(tmp, ignore_errors=True)
+    return rows, failures, (rig.lost if rig is not None else None)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--json", type=Path)
+    ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--modes", nargs="*", default=None)
+    args = ap.parse_args(argv)
+    if os.name != "posix":
+        print("needs pseudo-terminals (macOS or Linux)")
+        return 2
+    rows, failures, _lost = run(tuple(args.modes) if args.modes else MODES,
+                                keep=args.keep, json_path=args.json)
     print(f"{len(rows)} blocks, {len(failures)} with problems")
     return 1 if failures else 0
 

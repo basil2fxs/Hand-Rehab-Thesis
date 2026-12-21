@@ -89,7 +89,7 @@ What the thesis left open, and where each piece starts:
 - **The pads on a bench.** `scripts/pad_bench.py --characterise` and `scripts/force_check.py` put known masses on each pad. Neither was run, so the newton figures rely on the manufacturer's calibration.
 - **Lab timing.** The markers' wire timing is checked. The screen's delay (`scripts/latency_check.py --display` filmed at 240 fps, read by `scripts/clip_delay.py`) and the sound's (Settings, Setup, Audio delay) still need measuring once on the lab PC.
 - **Buzz strength.** The firmware fixes motor strength at compile time and only understands `STIM:n` and `STOP`, so the game can lengthen a buzz but not strengthen it.
-- **Two boards.** Mirror has only run on simulated boards (`analysis/mirror_sim.py`); the timing bench in [hardware](../hardware) has to be done before any real gap between the hands is reported.
+- **Two boards.** Every game has run on two boards emulated on serial ports, on both hands, the left alone and the right alone (`analysis/two_board_check.py`, with a short form in the test suite), and Mirror on simulated boards with a known lead (`analysis/mirror_sim.py`). Neither is a second real device: the timing bench in [hardware](../hardware) has to be done before any real gap between the hands is reported.
 - **Syllables with readers with dyslexia**, and sittings on the left-hand device with the uncalibrated pads, were both moved to future work ([FINAL TRIAL RESULTS](../FINAL%20TRIAL%20RESULTS)).
 
 ## House rules
