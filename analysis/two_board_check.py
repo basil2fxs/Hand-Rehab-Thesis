@@ -151,9 +151,12 @@ class SerialRig:
         return None
 
 
-def protocol(modes=MODES, overrides=None) -> dict:
+HANDS = ("both", "left", "right")
+
+
+def protocol(modes=MODES, overrides=None, hands=HANDS) -> dict:
     steps = []
-    for hand in ("both", "left", "right"):
+    for hand in hands:
         for mode in modes:
             if mode == "mirror" and hand != "both":
                 continue
@@ -194,7 +197,7 @@ def read_block(folder: Path) -> dict:
 
 
 def run(modes=MODES, overrides=None, keep: bool = False,
-        json_path: Path | None = None):
+        json_path: Path | None = None, hands=HANDS):
     """Play the protocol on two emulated boards. Returns (blocks,
     failures, samples lost): one dict per block, and (mode, hand,
     problems) for each block that did not check out."""
@@ -216,7 +219,7 @@ def run(modes=MODES, overrides=None, keep: bool = False,
               f"hand modes {sorted(rig.hand_modes_available)}", flush=True)
         eng = mb.build_engine("P01", "right", tmp / "sessions", rig)
         eng.cfg.data.setdefault("protocol", {}).setdefault(
-            "presets", {})["two_board_check"] = protocol(modes, overrides)
+            "presets", {})["two_board_check"] = protocol(modes, overrides, hands)
         hand = mb.HandModel(rng=random.Random(5))
         who = mb.Participant(hand, random.Random(6))
         ok, reason = eng.battery_available("two_board_check")
@@ -227,7 +230,9 @@ def run(modes=MODES, overrides=None, keep: bool = False,
             mode, hand_mode = str(eng.current_block), str(eng.hand_mode)
             cmds0 = {h: len(rig.board_for[h].commands())
                      for h in ("right", "left")}
-            secs = mb.run_block(eng, rig, hand, who, clock, 120.0, 900.0)
+            # Buzz Hunt on both hands runs about 15 minutes, twice the
+            # localisation trials and a distractor stage, so the cap is 30.
+            secs = mb.run_block(eng, rig, hand, who, clock, 120.0, 1800.0)
             _time.sleep(0.1)
             summary = eng.session.block_summary or {}
             cmds = {h: len(rig.board_for[h].commands()) - cmds0[h]
@@ -297,12 +302,16 @@ def main(argv=None) -> int:
     ap.add_argument("--json", type=Path)
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--modes", nargs="*", default=None)
+    ap.add_argument("--hands", nargs="*", default=None,
+                    choices=list(HANDS))
     args = ap.parse_args(argv)
     if os.name != "posix":
         print("needs pseudo-terminals (macOS or Linux)")
         return 2
     rows, failures, _lost = run(tuple(args.modes) if args.modes else MODES,
-                                keep=args.keep, json_path=args.json)
+                                keep=args.keep, json_path=args.json,
+                                hands=tuple(args.hands) if args.hands
+                                else HANDS)
     print(f"{len(rows)} blocks, {len(failures)} with problems")
     return 1 if failures else 0
 

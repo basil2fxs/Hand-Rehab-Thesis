@@ -182,7 +182,7 @@ class HandChoiceScreen(Screen):
                        self.TOP + self.BUTTON_H + 40),
                       self.theme, self.layout, pt=FONT_BODY, centre=True,
                       colour=self.theme.muted)
-            draw_text(surf, "Wrong side lit? Press Swap hands.",
+            draw_text(surf, "The other hand lit up? Press Swap hands.",
                       (self.layout.width // 2,
                        self.TOP + self.BUTTON_H + 76),
                       self.theme, self.layout, pt=FONT_BODY, centre=True,

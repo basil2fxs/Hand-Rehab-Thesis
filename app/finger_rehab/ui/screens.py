@@ -9548,7 +9548,7 @@ class DiagnosticsScreen(Screen):
             ls.draw(surf, now)
         ports = self._ports_rect()
         self._draw_band(surf, ports, "BOARDS",
-                        ("Press a finger on each device. Wrong side lit? "
+                        ("Press a finger on each device. Other hand lit? "
                          "Swap hands") if self._two_boards() else
                         "The first board plugged in is the right hand, "
                         "the second the left")

@@ -66,6 +66,7 @@ SECTIONS = [
     "Timing and limits",
     "Install",
     "When a board is plugged in",
+    "Two devices, one for each hand",
     "The ten games",
     "Settings",
     "Troubleshooting",
