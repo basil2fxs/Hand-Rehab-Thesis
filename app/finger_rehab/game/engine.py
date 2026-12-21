@@ -4020,6 +4020,17 @@ class GameEngine:
         # were first built).
         if hasattr(ds, "rebuild_lanes"):
             ds.rebuild_lanes()
+        # The boards may have changed since Settings was last open (a
+        # swap from the hand picker, a replug): show them as they are
+        # now, unless a change is waiting to be saved.
+        if not getattr(ds, "_has_unsaved", False):
+            ds._pending_ports = {}
+            if hasattr(ds, "refresh_ports") and hasattr(ds, "rebuild_panel"):
+                ds.refresh_ports()
+                ds.rebuild_panel()
+            note = getattr(self.source, "assignment_note", "")
+            if note:
+                ds._port_status = note
         self.screen_obj = ds
 
     def _ensure_both_detectors(self) -> None:

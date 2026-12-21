@@ -79,6 +79,10 @@ Neither installer is signed, which is why each one asks for permission the first
 
 The game opens within a second, because a watcher installed at first launch checks the ports once a second. If the board was already plugged in when the computer started, unplug it and plug it back in. The watcher isn't installed when the game is run from source or straight off the disk image, and the lab build doesn't install it either. Once the game is open, a board plugged in at the login, on the hub or in Settings connects automatically, and one plugged in mid-game connects when that game ends.
 
+## Two devices, one for each hand
+
+With both devices plugged in, the login line says so. The first device found becomes the right hand and the second the left. After logging in, pressing a finger on a device lights up its hand on the hand screen, so press one on each. If the wrong hand lights up, press Swap hands. The swap is saved, so the next start keeps it, and Settings, Hand device has the same button beside the finger test. Then pick Left hand, Right hand or Both hands, and every game plays on that choice.
+
 ## The ten games
 
 <table>

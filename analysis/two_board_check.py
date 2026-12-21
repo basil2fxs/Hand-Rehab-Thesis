@@ -137,7 +137,7 @@ class SerialRig:
         self.board_for["left"].send(left)
         want = 2
         got = 0
-        deadline = _time.monotonic() + 2.0
+        deadline = _time.monotonic() + 0.25
         while got < want and _time.monotonic() < deadline:
             s = self.src.get_sample(timeout=0.05)
             if s is not None:

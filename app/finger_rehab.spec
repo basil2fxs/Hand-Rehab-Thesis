@@ -156,8 +156,8 @@ if IS_MAC:
             # Must equal SOFTWARE_VERSION in finger_rehab/data/session.py;
             # test_screen_layout pins the two together, and the Windows
             # installer reads the same number through builds/version.py.
-            "CFBundleShortVersionString": "4.0",
-            "CFBundleVersion": "4.0",
+            "CFBundleShortVersionString": "4.1",
+            "CFBundleVersion": "4.1",
             "NSHighResolutionCapable": True,
             # Settings, Audio delay listens to the game's own sounds and
             # buzzes; without this macOS stops the app at the microphone.

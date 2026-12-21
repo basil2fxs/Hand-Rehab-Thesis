@@ -79,10 +79,11 @@ def captured_text(screen, monkeypatch) -> list[str]:
 
 
 class TestVersionIsOneNumber:
-    def test_software_version_is_4_0(self):
-        # 4.0 is the build the study collects with, and the first one
-        # published as a GitHub release (28 September 2026).
-        assert SOFTWARE_VERSION == "4.0"
+    def test_software_version_is_4_1(self):
+        # 4.0 is the build the study collected with, the first one
+        # published as a GitHub release (28 September 2026). 4.1 adds
+        # the two-device check and Swap hands (December 2026).
+        assert SOFTWARE_VERSION == "4.1"
 
     def test_the_mac_bundle_records_the_same_version(self):
         """finger_rehab.spec repeats the number as a literal, so it can
